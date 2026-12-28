@@ -8,11 +8,10 @@
   <meta name="theme-color" content="#F5F0E6" />
   <meta name="format-detection" content="telephone=no" />
   <title>Un petit bout de bonheur · Andrea</title>
-  <meta name="description" content="Edición digital privada para Andrea. L'Herbier de Marie-Antoinette." />
+  <meta name="description" content="Un pequeño trocito de felicidad para ti." />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Un petit bout de bonheur · Para Andrea" />
-  <meta property="og:description" content="Un pequeño trocito de felicidad para celebrar tu cumpleaños. L'Herbier de Marie-Antoinette." />
-  <meta property="og:image" content="https://www.fnac.com/a12695716/Elisabeth-de-Feydeau-L-herbier-de-Marie-Antoinette" />
+  <meta property="og:description" content="Un pequeño trocito de felicidad para ti." />
 
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1178,6 +1177,7 @@
       });
 
       audioBtn.addEventListener('click', () => {
+        stopAuto();
         if (!music.paused) { music.pause(); return; }
         setAudio('Cargando', true);
         if (failed || music.error) { failed = false; music.load(); }
@@ -1187,7 +1187,25 @@
           setAudio('Reintentar', false);
         });
       });
-      document.addEventListener('visibilitychange', () => { if (document.hidden) music.pause(); });
+
+      // Inicio automático: al cargar si el navegador lo permite; si no, con el primer toque
+      const gestures = ['click', 'touchend', 'keydown'];
+      function autoPlay(e) {
+        if (e && e.target.closest && e.target.closest('#audioBtn')) return;
+        if (music.paused) music.play().then(stopAuto).catch(() => {});
+      }
+      function stopAuto() {
+        gestures.forEach((g) => document.removeEventListener(g, autoPlay, true));
+      }
+      gestures.forEach((g) => document.addEventListener(g, autoPlay, true));
+      autoPlay();
+
+      // Se detiene al salir de la página y continúa al volver
+      let resume = false;
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) { resume = !music.paused; music.pause(); }
+        else if (resume) { resume = false; music.play().catch(() => {}); }
+      });
 
       sync();
     })();
