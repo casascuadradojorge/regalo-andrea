@@ -736,6 +736,10 @@
         <span id="audioLabel">Sonido</span>
       </button>
     </header>
+    <audio id="music" loop playsinline preload="auto">
+      <source src="musica-2.m4a" type="audio/mp4" />
+      <source src="musica-2.mp3" type="audio/mpeg" />
+    </audio>
 
     <!-- Cinco láminas independientes -->
     <main class="plates-viewport" id="viewport">
@@ -785,8 +789,7 @@
       <section class="plate" data-index="1" aria-label="Por qué he elegido esto para ti">
         <div class="plate-inner epistle-layout">
           <div class="reveal">
-            <div class="caps-meta">Planche II · Note intime</div>
-            <h2 class="display-title" style="font-size: clamp(27px, 7vw, 32px); margin-top: 8px;">
+            <h2 class="display-title" style="font-size: clamp(27px, 7vw, 32px);">
               Por qué he elegido<br/>esto para ti
             </h2>
           </div>
@@ -817,8 +820,7 @@
       <section class="plate" data-index="2" aria-label="L'Herbier de Marie-Antoinette">
         <div class="plate-inner">
           <div class="reveal" style="text-align: center;">
-            <div class="caps-meta">Planche III · L’ouvrage</div>
-            <h2 class="display-title" style="font-size: clamp(25px, 6.6vw, 30px); font-style: italic; margin-top: 6px;">
+            <h2 class="display-title" style="font-size: clamp(25px, 6.6vw, 30px); font-style: italic;">
               L’Herbier de Marie-Antoinette
             </h2>
             <p class="serif" style="font-size: 14.5px; color: var(--ink-muted); margin: 4px 0 0;">
@@ -901,8 +903,7 @@
           <div class="letter-sheet">
             <div class="reveal" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 16px;">
               <div>
-                <div class="caps-meta">Planche IV · Envoi</div>
-                <div class="hand" style="font-size: 22px; color: var(--forest); margin-top: 2px;">Pour Andrea</div>
+                <div class="hand" style="font-size: 22px; color: var(--forest);">Pour Andrea</div>
               </div>
 
               <div class="stamp-cluster" aria-hidden="true">
@@ -1157,23 +1158,34 @@
       // Música: vals lento de aire francés, composición original (musica.mp3)
       const audioBtn = document.getElementById('audioBtn');
       const audioLabel = document.getElementById('audioLabel');
-      const music = new Audio();
-      music.preload = 'none';
-      music.loop = true;
-      music.src = 'musica.mp3';
+      const music = document.getElementById('music');
 
-      function syncAudio() {
-        const on = !music.paused;
+      // En iPhone: tratar la página como reproductor de música, aunque esté en silencio
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+
+      function setAudio(label, on) {
+        audioLabel.textContent = label;
         audioBtn.classList.toggle('active', on);
         audioBtn.setAttribute('aria-pressed', String(on));
-        audioLabel.textContent = on ? 'Pausa' : 'Sonido';
       }
-      music.addEventListener('play', syncAudio);
-      music.addEventListener('pause', syncAudio);
+      music.addEventListener('playing', () => setAudio('Pausa', true));
+      music.addEventListener('waiting', () => { if (!music.paused) setAudio('Cargando', true); });
+      music.addEventListener('pause', () => setAudio('Sonido', false));
+      let failed = false;
+      music.querySelector('source:last-of-type').addEventListener('error', () => {
+        failed = true;
+        if (!music.paused) { music.pause(); setTimeout(() => setAudio('Reintentar', false), 50); }
+      });
 
       audioBtn.addEventListener('click', () => {
-        if (music.paused) music.play().catch(() => { music.pause(); syncAudio(); });
-        else music.pause();
+        if (!music.paused) { music.pause(); return; }
+        setAudio('Cargando', true);
+        if (failed || music.error) { failed = false; music.load(); }
+        music.play().catch((err) => {
+          if (err && err.name === 'AbortError') return;
+          music.pause();
+          setAudio('Reintentar', false);
+        });
       });
       document.addEventListener('visibilitychange', () => { if (document.hidden) music.pause(); });
 
